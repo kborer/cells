@@ -96,7 +96,7 @@ class World:
         self.nutrients: list[Nutrient] = []
         self.nutrient_at = 12.0
         self.fungal_arrival_at = 50.0
-        self.large_arrival_at = 100.0
+        self.large_arrival_at = 12.0 if self.vessel is not None else 100.0
         self.last_seen = dict.fromkeys(MICROBE_KINDS, 0.0)
         self.arrivals = 0
         self.entry_completions = 0
@@ -128,7 +128,10 @@ class World:
         return (
             0
             if self.scene == "microbial"
-            else max(1 if area < 3000 else 2, min(8, round(area / 12500 * self.density))),
+            else max(
+                2 if area >= 3000 or (self.vessel and self.vessel.room) else 1,
+                min(8, round(area / 12500 * self.density)),
+            ),
             max(4, min(90, microbial_capacity)),
             0 if self.scene == "microbial" else max(1, min(12, round(area / 4500 * self.density))),
             max(5, min(100, round(area / 500 * self.density))),
@@ -138,7 +141,11 @@ class World:
         cell_limit, bacteria_count, red_count, debris_count = self._limits()
         cell_count = min(cell_limit, 2, max(1, math.ceil(cell_limit / 3)))
         for index in range(cell_count):
-            self._add_cell(index, cell_count, "neutrophil" if self.vessel and index == 0 else None)
+            # Keep the first mitosis discoverable; other occupants and arrivals
+            # still follow the slide's randomized community profile. The vessel
+            # starts with a neutrophil for rolling, with an early macrophage arrival.
+            kind = ("neutrophil" if self.vessel else "macrophage") if index == 0 else None
+            self._add_cell(index, cell_count, kind)
         for _ in range(max(4, round(bacteria_count * self.rng.uniform(0.65, 1)))):
             self._add_bacterium(admit=True)
         # Put one microbe in the path of each macrophage: the first encounter
@@ -334,7 +341,10 @@ class World:
         entry.age += dt
         footprint = self._entry_extent(obj)
         exempt = obj.id if isinstance(obj, Cell) else None
-        red = not isinstance(obj, Drifter)
+        # Crawling immune cells displace red discs just as they do during
+        # ordinary movement; treating those discs as rigid walls can deadlock
+        # departures in a narrow vessel. Membranes and vessel walls still block.
+        red = not isinstance(obj, (Drifter, Cell))
 
         def penetration(x, y):
             return max(
@@ -416,9 +426,27 @@ class World:
             if obj.kind == "macrophage":
                 obj.divide_at = self.time + self.rng.uniform(18, 26)
 
-    def _begin_departure(self, obj, *, retry=False) -> None:
-        distances = (obj.x, self.width - obj.x, obj.y, self.height - obj.y)
-        angle = (math.pi, 0, -math.pi / 2, math.pi / 2)[distances.index(min(distances))]
+    def _begin_departure(self, obj, *, retry=False, sideways=False) -> None:
+        # Vessel retries must use an open end too, never the endothelial wall.
+        sideways = sideways or (self.vessel is not None and self.vessel.room)
+        distances = (obj.x, self.width - obj.x)
+        if not sideways:
+            distances += (obj.y, self.height - obj.y)
+        edge = min(range(len(distances)), key=distances.__getitem__)
+        if sideways and isinstance(obj, Cell):
+            # In a narrow vessel, a nearer exit behind another large cell may
+            # be impassable. Prefer the side with fewer cells in the way.
+            edge = min(
+                (0, 1),
+                key=lambda side: (
+                    sum(
+                        other is not obj and ((other.x < obj.x) if side == 0 else (other.x > obj.x))
+                        for other in self.cells
+                    ),
+                    distances[side],
+                ),
+            )
+        angle = (math.pi, 0, -math.pi / 2, math.pi / 2)[edge]
         margin = self._entry_extent(obj) + 2
         tx = -margin if angle == math.pi else self.width + margin if angle == 0 else obj.x
         ty = (
@@ -505,6 +533,11 @@ class World:
                 self._add_hypha((x, y))
                 self.arrivals += len(self.hyphae) - before
             self.fungal_arrival_at = self.time + self.rng.uniform(45, 85)
+        if any(
+            self.time - last >= 120 and all(c.kind != kind for c in self.cells)
+            for kind, last in self.immune_last_seen.items()
+        ):
+            self.large_arrival_at = min(self.large_arrival_at, self.time + 10)
         if self.time >= self.large_arrival_at:
             cell_limit, _, red_limit, _ = self._limits()
             reserved = len(self.cells) + sum(c.state is State.DIVIDE for c in self.cells)
@@ -512,21 +545,21 @@ class World:
                 k for k in self.immune_last_seen if all(c.kind != k for c in self.cells)
             ]
             overdue = any(self.time - self.immune_last_seen[k] >= 120 for k in missing_immune)
+            division_waiting = self._division_candidate() is not None
             if (
-                reserved >= cell_limit >= 2
+                not division_waiting
+                and reserved >= cell_limit >= 2
                 and overdue
                 and not any(c.entry is not None and c.entry.exiting for c in self.cells)
             ):
                 candidates = [
                     c
                     for c in self.cells
-                    if c.state in (State.WANDER, State.DIGEST)
-                    and c.entry is None
-                    and sum(other.kind == c.kind for other in self.cells) > 1
+                    if self._can_depart(c) and sum(other.kind == c.kind for other in self.cells) > 1
                 ]
                 if candidates:
-                    self._begin_departure(min(candidates, key=lambda c: c.id))
-            if reserved < cell_limit:
+                    self._begin_departure(min(candidates, key=lambda c: c.id), sideways=True)
+            if reserved < cell_limit and not division_waiting:
                 kind = self.rng.choice(missing_immune) if missing_immune else None
                 self._add_cell(0, 1, kind)
                 cell = self.cells[-1]
@@ -1105,6 +1138,68 @@ class World:
                     children[child_index].append(piece)
         return children
 
+    def _division_candidate(self) -> Cell | None:
+        """Oldest ready mother owns the next slot, including while a cell exits."""
+        if self._limits()[0] < 2:
+            return None
+        # After the first division, give an overdue missing immune type one
+        # arrival before the next cycle. This cannot veto the first mitosis.
+        if self.divisions and any(
+            self.time - last >= 120 and all(c.kind != kind for c in self.cells)
+            for kind, last in self.immune_last_seen.items()
+        ):
+            return None
+        return min(
+            (
+                c
+                for c in self.cells
+                if c.kind == "macrophage"
+                and self.time >= c.divide_at
+                and c.entry is None
+                and c.state not in (State.ENCLOSE, State.DIVIDE)
+                and not c.vesicles
+                and not self.events.freezes(c)
+            ),
+            key=lambda c: (c.divide_at, c.id),
+            default=None,
+        )
+
+    def _can_depart(self, cell: Cell) -> bool:
+        transit = self.vessel.transit if self.vessel else None
+        return (
+            cell.entry is None
+            and cell.state in (State.WANDER, State.APPROACH, State.DIGEST)
+            and not self.events.freezes(cell)
+            and (transit is None or transit.cell_id != cell.id)
+        )
+
+    def _make_division_room(self, cell: Cell) -> bool:
+        if self._division_candidate() is not cell:
+            return False
+        reserved = len(self.cells) + sum(c.state is State.DIVIDE for c in self.cells)
+        if reserved < self._limits()[0]:
+            return True
+        # Reserve only one departure at a time, and wait until the whole body
+        # leaves. Existing mitoses already own their daughters' slots.
+        if any(
+            c.state is State.DIVIDE or (c.entry is not None and c.entry.exiting) for c in self.cells
+        ):
+            return False
+        candidates = [c for c in self.cells if c is not cell and self._can_depart(c)]
+        if candidates:
+            # Prefer duplicates, then the shortest horizontal journey. A lone
+            # neutrophil may leave too; diversity replenishment brings it back.
+            leaver = min(
+                candidates,
+                key=lambda c: (
+                    -sum(other.kind == c.kind for other in self.cells),
+                    min(c.x, self.width - c.x),
+                    c.id,
+                ),
+            )
+            self._begin_departure(leaver, sideways=True)
+        return False
+
     def _update_cell(self, cell: Cell, dt: float) -> None:
         if self.vessel is not None and self.vessel.update_cell(self, cell, dt):
             return
@@ -1126,30 +1221,22 @@ class World:
             return
         if cell.adult_radius is not None:
             cell.radius = min(cell.adult_radius, cell.radius + dt * cell.adult_radius * 0.009)
-        if (
-            cell.kind == "macrophage"
-            and self.time >= cell.divide_at
-            and cell.state is not State.ENCLOSE
-            and not cell.vesicles
-        ):
-            reserved = len(self.cells) + sum(c.state is State.DIVIDE for c in self.cells)
-            waiting = self._limits()[0] >= 2 and any(
-                self.time - last >= 120 and all(c.kind != kind for c in self.cells)
-                for kind, last in self.immune_last_seen.items()
-            )
-            if reserved < self._limits()[0] and not waiting:
+        division_due = (
+            cell.kind == "macrophage" and self.time >= cell.divide_at and self._limits()[0] >= 2
+        )
+        if division_due and cell.state is not State.ENCLOSE and not cell.vesicles:
+            if self._make_division_room(cell):
                 self._release(cell)
                 cell.state = State.DIVIDE
                 cell.division_angle = self.rng.uniform(-0.6, 0.6)
                 cell.reach = 0
                 return
-            cell.divide_at = self.time + self.rng.uniform(20, 35)
         target = self.bacteria.get(cell.target)
         if cell.state in (State.APPROACH, State.ENCLOSE):
             if target is None or target.owner != cell.id:
                 self._release(cell)
                 target = None
-        if cell.state is State.WANDER and cell.cooldown == 0:
+        if cell.state is State.WANDER and cell.cooldown == 0 and not division_due:
             nearby = [
                 b
                 for b in self.bacteria.values()
@@ -1217,6 +1304,11 @@ class World:
             dx, dy = cell.x - other.x, cell.y - other.y
             distance = math.hypot(dx, dy)
             separation = cell.radius + other.radius + 5
+            if other.entry is not None:
+                # Clear the conservative crossing envelope too, otherwise an
+                # arrival can stall just outside its "fully inside" threshold
+                # while the resident considers the bodies far enough apart.
+                separation = max(separation, (cell.radius + other.radius) * 1.3 + 3)
             if cell.state is State.ENCLOSE:
                 separation += max(0, cell.capture_distance - cell.radius)
             if other.state is State.ENCLOSE:

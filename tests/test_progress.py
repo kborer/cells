@@ -4,7 +4,7 @@ import math
 import unittest
 
 from terminal_cells import Bacterium, Cell, State, STEP, World
-from terminal_cells.models import Entry
+from terminal_cells.models import Entry, Vesicle
 from tools.endurance import Progress
 
 
@@ -79,9 +79,116 @@ class ProgressTests(unittest.TestCase):
         world = self.world()
         cell = Cell(0, 40, 24, 8, 0, 0, divide_at=0)
         world.cells = [cell]
+        world.divisions = 1
         world.time = 200
         world._update_cell(cell, STEP)
         self.assertIsNot(cell.state, State.DIVIDE)
+
+    def test_first_division_has_priority_over_an_absent_immune_kind(self):
+        world = self.world()
+        cell = Cell(0, 40, 24, 8, 0, 0, divide_at=0)
+        world.cells = [cell]
+        world.time = 200
+        world._update_cell(cell, STEP)
+        self.assertIs(cell.state, State.DIVIDE)
+
+    def test_due_mother_finishes_digestion_without_claiming_more_food(self):
+        world = self.world()
+        cell = Cell(0, 30, 24, 8, 0, 0, divide_at=0, vesicles=[Vesicle(0, 0.4)])
+        food = Bacterium(0, 42, 24, 0, 0, "rod", math.inf, math.inf)
+        world.cells, world.bacteria = [cell], {food.id: food}
+        for _ in range(450):
+            world.time += STEP
+            world._update_cell(cell, STEP)
+            self.assertIsNone(food.owner)
+        self.assertIs(cell.state, State.DIVIDE)
+        self.assertFalse(cell.vesicles)
+
+    def test_full_slide_exits_a_cell_before_reserving_the_daughter_slot(self):
+        world = self.world()
+        mother = Cell(0, 30, 24, 8, 0, 0, divide_at=0)
+        leaver = Cell(1, 65, 24, 8, 0, 0, kind="neutrophil")
+        world.cells, world.next_cell_id = [mother, leaver], 2
+        world._update_cell(mother, STEP)
+        self.assertIsNot(mother.state, State.DIVIDE)
+        self.assertEqual(mother.divide_at, 0, "room shortages must not reset the due date")
+        self.assertTrue(leaver.entry.exiting)
+        self.assertEqual(leaver.entry.angle, 0)
+        for _ in range(2700):
+            world.time += STEP
+            for cell in list(world.cells):
+                world._update_cell(cell, STEP)
+            # Even an arrival scheduled for this instant must respect the mother.
+            world.large_arrival_at = world.replenish_at = 0
+            world._update_arrivals()
+            reserved = len(world.cells) + sum(c.state is State.DIVIDE for c in world.cells)
+            self.assertLessEqual(reserved, world._limits()[0])
+            if world.divisions:
+                break
+        self.assertGreater(leaver.x - world._entry_extent(leaver), world.width)
+        self.assertEqual(world.divisions, 1)
+        self.assertEqual(len(world.cells), 2)
+        self.assertNotIn(leaver, world.cells)
+
+    def test_making_division_room_does_not_interrupt_capture_or_mitosis(self):
+        for state in (State.ENCLOSE, State.DIVIDE):
+            with self.subTest(state=state):
+                world = self.world()
+                mother = Cell(0, 25, 24, 8, 0, 0, divide_at=0)
+                busy = Cell(1, 60, 24, 8, 0, 0, state=state)
+                world.cells = [mother, busy]
+                self.assertFalse(world._make_division_room(mother))
+                self.assertIsNone(busy.entry)
+                self.assertIs(busy.state, state)
+
+    def test_side_exit_avoids_a_resident_blocking_the_nearer_edge(self):
+        world = self.world()
+        mother = Cell(0, 20, 24, 8, 0, 0, divide_at=0)
+        leaver = Cell(1, 35, 24, 8, 0, 0, kind="neutrophil")
+        world.cells = [mother, leaver]
+        world._make_division_room(mother)
+        self.assertEqual(leaver.entry.angle, 0)
+        self.assertGreater(leaver.entry.target_x, world.width)
+
+    def test_room_for_division_does_not_steal_a_vessel_transit(self):
+        from terminal_cells.vessel import Transit, Vessel
+
+        world = self.world()
+
+        world.vessel = Vessel(42, world.width, world.height)
+        mother = Cell(0, 25, 24, 8, 0, 0, divide_at=0)
+        neutrophil = Cell(1, 60, 24, 8, 0, 0, kind="neutrophil")
+        world.cells = [mother, neutrophil]
+        world.vessel.transit = Transit(neutrophil.id, -1, 60)
+        self.assertFalse(world._make_division_room(mother))
+        self.assertIsNone(neutrophil.entry)
+
+    def test_vessel_entry_retry_leaves_through_an_open_end(self):
+        world = World(80, 24, 42, scene="vessel", rare_events=False)
+        cell = world.cells[0]
+        cell.x, cell.y = 30, 24
+        world._begin_departure(cell, retry=True)
+        self.assertTrue(cell.entry.retry)
+        self.assertIn(cell.entry.angle, (0, math.pi))
+        self.assertEqual(cell.entry.target_y, cell.y)
+        self.assertTrue(cell.entry.target_x < 0 or cell.entry.target_x > world.width)
+
+    def test_normal_slides_show_early_mitosis_and_repeat_it_at_capacity(self):
+        for scene, seed in (("mixed", 0), ("mixed", 42), ("blood", 7), ("vessel", 42)):
+            with self.subTest(scene=scene, seed=seed):
+                world = World(80, 24, seed, scene=scene, rare_events=False)
+                first_start = None
+                for _ in range(10800):  # Six minutes, with normal food and arrivals.
+                    world.update()
+                    if first_start is None and any(c.state is State.DIVIDE for c in world.cells):
+                        first_start = world.time
+                    reserved = len(world.cells) + sum(c.state is State.DIVIDE for c in world.cells)
+                    self.assertLessEqual(reserved, world._limits()[0])
+                    if world.divisions >= 2:
+                        break
+                self.assertIsNotNone(first_start)
+                self.assertLess(first_start, 120)
+                self.assertGreaterEqual(world.divisions, 2)
 
     def test_resize_preserves_departure_direction_and_eventual_exit(self):
         for angle in (0, math.pi / 2, math.pi, -math.pi / 2):

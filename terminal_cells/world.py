@@ -189,6 +189,7 @@ class World:
                 divide_at=self.time + self.rng.uniform(18, 26) + index * 8,
                 adult_radius=radius,
                 kind=kind,
+                depart_after=self.time + 45,
             )
         )
         if kind == "neutrophil":
@@ -422,6 +423,7 @@ class World:
         if isinstance(obj, Bacterium):
             obj.turn_at = self.time + self.rng.uniform(1, 3)
         elif isinstance(obj, Cell):
+            obj.depart_after = self.time + 45
             obj.cooldown = 1
             if obj.kind == "macrophage":
                 obj.divide_at = self.time + self.rng.uniform(18, 26)
@@ -433,7 +435,7 @@ class World:
         if not sideways:
             distances += (obj.y, self.height - obj.y)
         edge = min(range(len(distances)), key=distances.__getitem__)
-        if sideways and isinstance(obj, Cell):
+        if sideways:
             # In a narrow vessel, a nearer exit behind another large cell may
             # be impassable. Prefer the side with fewer cells in the way.
             edge = min(
@@ -456,6 +458,8 @@ class World:
             if angle == math.pi / 2
             else obj.y
         )
+        if self.vessel is not None and self.vessel.room:
+            ty = self.height / 2  # Clear fluid all the way to the open end.
         obj.entry = Entry(
             angle, math.hypot(tx - obj.x, ty - obj.y), tx, ty, exiting=True, retry=retry
         )
@@ -1168,6 +1172,7 @@ class World:
         transit = self.vessel.transit if self.vessel else None
         return (
             cell.entry is None
+            and self.time >= cell.depart_after
             and cell.state in (State.WANDER, State.APPROACH, State.DIGEST)
             and not self.events.freezes(cell)
             and (transit is None or transit.cell_id != cell.id)

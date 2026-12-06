@@ -173,6 +173,25 @@ class ProgressTests(unittest.TestCase):
         self.assertEqual(cell.entry.target_y, cell.y)
         self.assertTrue(cell.entry.target_x < 0 or cell.entry.target_x > world.width)
 
+    def test_arriving_immune_cell_gets_time_on_the_slide_before_departing(self):
+        world = self.world()
+        mother = Cell(0, 25, 24, 8, 0, 0, divide_at=0)
+        arrival = Cell(1, 60, 24, 8, 0, 0, kind="neutrophil")
+        world.cells = [mother, arrival]
+        world._finish_entry(arrival)
+        self.assertFalse(world._make_division_room(mother))
+        self.assertIsNone(arrival.entry)
+        world.time = arrival.depart_after
+        self.assertFalse(world._make_division_room(mother))
+        self.assertTrue(arrival.entry.exiting)
+
+    def test_vessel_retry_aims_for_clear_fluid_not_a_point_behind_the_wall(self):
+        world = World(80, 24, 42, scene="vessel", rare_events=False)
+        host = Bacterium(0, 55, 10, 0, 2, "rod", math.inf, math.inf)
+        world._begin_departure(host, retry=True)
+        self.assertEqual(host.entry.target_y, world.height / 2)
+        self.assertIn(host.entry.angle, (0, math.pi))
+
     def test_normal_slides_show_early_mitosis_and_repeat_it_at_capacity(self):
         for scene, seed in (("mixed", 0), ("mixed", 42), ("blood", 7), ("vessel", 42)):
             with self.subTest(scene=scene, seed=seed):

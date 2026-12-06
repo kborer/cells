@@ -76,7 +76,8 @@ Population limits depend on window size and density. When a macrophage is due
 to divide, it finishes digestion before taking more food. If the slide is full,
 another eligible immune cell travels out through the left or right edge; only
 after its entire body leaves can the mother reserve a daughter slot. Arrivals
-respect that reservation. This lets division recur without crowding the slide
+respect that reservation. New arrivals get at least 45 simulated seconds on
+the slide before being considered for departure. This lets division recur without crowding the slide
 or shortening its animation. Default-size slides usually begin the first
 mitosis within a minute. Very small windows still have room for only one immune
 cell and do not show division.

@@ -19,6 +19,11 @@ the default; `--style stained` adds filled bodies and `--style raster` selects
 experimental shaded whole-specimen rendering. Unsupported terminals fall back
 to classic artwork and its legend.
 
+Use `--scene vessel` for endothelial walls, neutrophil crossing, platelet plugs,
+and tissue repair. `--scene tissue --observe` adds B/plasma-cell antibodies,
+mast-cell degranulation, and NK-cell contact with apoptotic cleanup; allow at
+least 100 columns by 32 rows for its resident cells.
+
 This is biological illustration with exaggerated sizes and timing, rather than
 a scientific model.
 

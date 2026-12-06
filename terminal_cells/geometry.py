@@ -104,6 +104,8 @@ def obstacles(
     Positive padding expands each obstacle. Exempt names an immune-cell ID.
     This preserves the simulation's radial collision envelope.
     """
+    if world.tissue is not None:
+        yield from world.tissue.obstacles(x, y, padding, exempt)
     if world.vessel is not None:
         yield from world.vessel.obstacles(x, y, padding, exempt)
     if visitors:
@@ -161,6 +163,12 @@ class Target:
                 }[self.kind],
             )
             return any(obj is self.obj for obj in pool)
+        if self.kind == "tissue":
+            return (
+                world.tissue is not None
+                and any(a is self.obj for a in world.tissue.actors)
+                and self.obj.phase != "absent"
+            )
         if self.kind == "rotifer":
             return world.events.active is self.obj
         return any(obj is self.obj for obj in pools[self.kind]) and (
@@ -178,6 +186,8 @@ class Target:
     def extent(self):
         if self.kind == "cell":
             return self.obj.extent()
+        if self.kind == "tissue":
+            return self.obj.radius
         if self.kind == "microbe":
             return max(microbe_axes(self.obj)) * bacterial_scale(self.obj)
         if self.kind == "red":
@@ -196,6 +206,8 @@ def targets(world, *, grid=None):
         result += [Target("endothelium", obj) for obj in world.vessel.endothelium]
         result += [Target("platelet", obj) for obj in world.vessel.platelets]
         result += [Target("fibroblast", obj) for obj in world.vessel.fibroblasts]
+    if world.tissue is not None:
+        result += [Target("tissue", obj) for obj in world.tissue.actors if obj.phase != "absent"]
     for obj in world.hyphae:
         if not obj.edges:
             continue
@@ -239,6 +251,7 @@ def _hit_test(world, col, row, grid):
         cx, cy = target.center
         dx, dy = x - cx, y - cy
         priority = {
+            "tissue": 8,
             "endothelium": -1,
             "fibroblast": 8,
             "platelet": 8,
@@ -254,6 +267,8 @@ def _hit_test(world, col, row, grid):
         if target.kind == "cell":
             inside = cell_contains(obj, x, y, world.time, padding=0.6 / grid.scale)
             order = obj.radius  # Large cells are painted over small cells.
+        elif target.kind == "tissue":
+            inside = distance <= obj.radius + 0.6 / grid.scale
         elif target.kind == "microbe":
             owner = next((c for c in world.cells if c.id == obj.owner), None)
             if owner and owner.state is State.ENCLOSE:

@@ -66,6 +66,9 @@ Macrophages, neutrophils, red blood cells, nine microbial forms, fungi, and phag
 share the slide. Watch engulfment, mitosis, budding, viral replication, and rare
 visitors. Complement can coat bacteria for recognition or damage susceptible
 membranes. Footprint-aware growth and periodic arrivals keep long runs varied.
+The optional [tissue scene](docs/TISSUE.md) adds plasma-cell antibodies,
+mast-cell degranulation, and NK-cell contact followed by apoptotic cleanup.
+Try `cells --scene tissue --observe` in a terminal at least 100×32.
 
 ```sh
 cells --interactive

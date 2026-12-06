@@ -71,4 +71,7 @@ class Complement:
 
 
 def recognition(microbe):
-    return microbe.complement.level if microbe.complement is not None else 0
+    if microbe.apoptotic:
+        return 1.0  # Illustrative eat-me recognition, independent of antibodies.
+    coating = microbe.complement.level if microbe.complement is not None else 0
+    return min(1.0, coating + microbe.antibody)

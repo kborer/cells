@@ -59,6 +59,11 @@ class Ink(Enum):
     FIBRIN = 45
     FIBROBLAST = 46
     MATRIX = 47
+    PLASMA = 48
+    MAST = 49
+    NK = 50
+    ANTIBODY = 51
+    ABNORMAL = 52
 
 
 # Entity hues retain their meaning across colored themes. Internal anatomy and
@@ -161,6 +166,8 @@ _LIGHT = [
     (100, 2),
     (101, 3),
 ]
+_DARK += [(200, 5), (174, 1), (111, 4), (229, 3), (79, 2)]
+_LIGHT += [(125, 5), (131, 1), (61, 4), (58, 3), (28, 2)]
 _AMBER = list(_DARK)
 _AMBER[Ink.CYTOPLASM.value - 1] = (58, 3)
 _AMBER[Ink.TEXT.value - 1] = (230, 7)
@@ -185,6 +192,13 @@ TINT_INKS = frozenset(Ink) - {
     Ink.FIBRIN,
     Ink.FIBROBLAST,
     Ink.MATRIX,
+    Ink.BACKGROUND_FAR,
+    Ink.BACKGROUND_NEAR,
+    Ink.PLASMA,
+    Ink.MAST,
+    Ink.NK,
+    Ink.ANTIBODY,
+    Ink.ABNORMAL,
 }
 
 

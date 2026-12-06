@@ -21,6 +21,11 @@ its actual selected palette. Use arrows or j/k to reach all entries.
 | Trypanosome | Ivory | Tapered body and undulating membrane |
 | Fungus | Olive | Branching filament |
 | Phage | Lime | Tiny Runic fork or sideways fork |
+| B / plasma cell | Magenta | Eccentric nucleus and secretory folds |
+| Mast cell | Dusty rose | Round granules, intact releasing membrane |
+| NK cell | Periwinkle | Compact nucleus and contact-side granules |
+| Antibodies | Pale yellow | Sparse + strokes and paired surface tags |
+| Abnormal human target | Jade | X/condensed nucleus, blebs, small apoptotic bodies |
 | Nutrient cloud | Muted green | Sparse spreading dots |
 | Rotifer | Coral | Segmented animal and two ciliary crowns |
 | DNA trap | Pale lilac | Branching extracellular web |

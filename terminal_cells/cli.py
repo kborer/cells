@@ -432,6 +432,8 @@ def _session(screen, args: argparse.Namespace, mouse: bool) -> None:
                     phases.insert(0, world.events.caption)
                 if world.vessel is not None:
                     phases.insert(0, world.vessel.caption)
+                if world.tissue is not None:
+                    phases.insert(0, world.tissue.caption)
                 if feeding or riding or escaping:
                     phases.insert(
                         0, f"feeding {feeding} / on hyphae {riding} / escaping {escaping}"
@@ -501,7 +503,7 @@ def parser() -> argparse.ArgumentParser:
     )
     scene.add_argument(
         "--scene",
-        choices=("mixed", "blood", "microbial", "vessel"),
+        choices=("mixed", "blood", "microbial", "vessel", "tissue"),
         default="mixed",
         help="community preset",
     )

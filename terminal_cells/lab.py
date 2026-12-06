@@ -143,6 +143,9 @@ class Laboratory:
             self._advect(world, disc, dt, disc.size + 1, red=False)
         for particle in world.debris:
             self._advect(world, particle, dt, DEBRIS_PADDING)
+        if world.tissue is not None:
+            for antibody in world.tissue.antibodies:
+                self._advect(world, antibody, dt, 0.6)
         if world.vessel is not None:
             for platelet in world.vessel.platelets:
                 if platelet.phase != "adhered":
@@ -198,6 +201,9 @@ class Laboratory:
                 ("reticulum", "~"),
                 ("vesicle", "o"),
             ]
+        elif target.kind == "tissue":
+            world.tissue.actors = [a for a in world.tissue.actors if a is not obj]
+            roles = [("membrane", "-"), ("nucleus", "~")]
         elif target.kind == "platelet":
             world.vessel.platelets = [p for p in world.vessel.platelets if p is not obj]
             roles = [("platelet", ".")]

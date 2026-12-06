@@ -541,6 +541,9 @@ def render(world: World, unicode: bool = False, fill: bool = False) -> Frame:
 
     draw_lab(frame, world, unicode)
     draw_repair(frame, world, unicode)
+    from .tissue_render import draw_tissue
+
+    draw_tissue(frame, world, unicode)
     return frame
 
 
@@ -795,6 +798,13 @@ def draw_bacterium(
     compact: bool = False,
     tail: float = 1.0,
 ) -> None:
+    if bacterium.apoptotic:
+        radius = 2 * (1 - max(0, bacterium.apoptotic_age - 100) / 40)
+        draw_ring(
+            frame, bacterium.x, bacterium.y, radius, radius * 0.8, Ink.ABNORMAL, unicode, bg=None
+        )
+        frame.point(bacterium.x, bacterium.y, "+", Ink.ABNORMAL)
+        return
     ink = BACTERIA_INKS[bacterium.kind]
     if world is not None and not compact:
         tail = min(tail, tail_fraction(world, bacterium))
@@ -941,6 +951,11 @@ LEGEND = [
     ("Spindle fibers: blue", Ink.SPINDLE),
     ("Capture flash / lysis: white", Ink.CAPTURE),
     ("Complement: pale cyan coating / pores", Ink.COMPLEMENT),
+    ("B / plasma cell: magenta, eccentric nucleus and ER", Ink.PLASMA),
+    ("Mast cell: dusty rose, round granules", Ink.MAST),
+    ("Natural killer cell: periwinkle, localized granule pulse", Ink.NK),
+    ("Antibodies: pale paired tags; free + strokes", Ink.ANTIBODY),
+    ("Abnormal human cell / apoptotic bodies: jade", Ink.ABNORMAL),
     ("Endothelium: slate tiled vessel wall", Ink.ENDOTHELIUM),
     ("Platelets: lavender discs / spiky activated fragments", Ink.PLATELET),
     ("Fibrin: pale gold local plug strands", Ink.FIBRIN),

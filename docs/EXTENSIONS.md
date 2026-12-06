@@ -16,6 +16,7 @@ where practical, and update their contributor examples and contract tests.
 | Selection | `geometry.targets()`, `hit_test(world, col, row)`, `Target` | Shared foreground order and terminal-cell picking |
 | Microbial defaults | `catalog.MICROBES`, frozen `MicrobeSpec` | Keyed biological defaults; styles own their art and ink mappings |
 | Vessel/tissue scene | `World.vessel`, `vessel.Vessel`, `vessel_render` | Optional seeded lining, junction crossing, bounded plug and matrix repair |
+| Tissue immunity | `World.tissue`, `tissue.Tissue`, `tissue_render` | Optional resident lifecycles, sparse antibodies, explicit NK target, shared capture cleanup |
 | Comparison fixtures | `scenes.SCENES`, `make_scene()` | Independent, staged developer worlds with real fixed-step updates |
 | Contributor checks | `style_checks.check_style()` and `check_world_retention()` | Opt-in checks; never part of the animation loop |
 

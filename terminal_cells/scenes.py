@@ -54,6 +54,15 @@ SCENES = MappingProxyType(
         "wound-repair": SceneSpec(
             "Tissue fibroblasts deposit matrix as a local wound closes", (0, 20, 40, 60)
         ),
+        "plasma-cell": SceneSpec(
+            "B-cell activation, eccentric nucleus, and antibody secretion", (0, 10, 22, 40, 60)
+        ),
+        "mast-release": SceneSpec(
+            "Intact mast-cell degranulation and a fading local signal", (0, 4, 10, 20)
+        ),
+        "nk-contact": SceneSpec(
+            "NK contact, detachment, apoptosis, and engulfment", (0, 6, 14, 26, 36, 56)
+        ),
         "crowding": SceneSpec("A dense seeded community", (0, 12)),
     }
 )
@@ -78,7 +87,9 @@ def make_scene(name: str, *, seed: int = 42, at: float = 0) -> World:
         40,
         seed,
         density=3 if name in ("crowding", "blood-smear") else 1,
-        scene="vessel"
+        scene="tissue"
+        if name in ("plasma-cell", "mast-release", "nk-contact")
+        else "vessel"
         if name in ("vessel-rolling", "platelet-plug", "wound-repair")
         else "blood"
         if name == "blood-smear"
@@ -131,7 +142,26 @@ def make_scene(name: str, *, seed: int = 42, at: float = 0) -> World:
             pool.clear()
         world.replenish_at = world.phage_replenish_at = math.inf
         world.nutrient_at = world.fungal_arrival_at = world.large_arrival_at = math.inf
-        if world.vessel is not None:
+        if world.tissue is not None:
+            world.current = still_current
+            actors = world.tissue.actors
+            if name == "plasma-cell":
+                world.tissue.actors = [a for a in actors if a.kind == "bcell"]
+                cell = world.tissue.actors[0]
+                cell.x, cell.y, cell.next_at = 45, 40, 0
+                world.bacteria = {0: Bacterium(0, 55, 40, 0, 0, "rod", math.inf, math.inf)}
+                world.next_id = 1
+            elif name == "mast-release":
+                world.tissue.actors = [a for a in actors if a.kind == "mast"]
+                cell = world.tissue.actors[0]
+                cell.x, cell.y, cell.next_at = 50, 40, 0
+            else:
+                world.tissue.actors = [a for a in actors if a.kind in ("nk", "abnormal")]
+                for actor in world.tissue.actors:
+                    actor.x, actor.y = (33 if actor.kind == "nk" else 50), 40
+                world.cells = [Cell(0, 78, 40, 10, 0, 0, divide_at=math.inf)]
+                world.next_cell_id = 1
+        elif world.vessel is not None:
             world.vessel.next_at = math.inf
             world.vessel.injure(50, 1)
             if name == "vessel-rolling":

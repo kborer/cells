@@ -93,6 +93,8 @@ def bacterial_padding(bacterium) -> float:
 
 
 def microbe_axes(microbe) -> tuple[float, float]:
+    if microbe.apoptotic:
+        return 2.0, 1.6
     return MICROBES[microbe.kind].body_axes(microbe.units, microbe.bud)
 
 
@@ -188,6 +190,9 @@ class Bacterium:
     entry: Entry | None = None
     complement_sensitive: bool = False
     complement: ComplementBinding | None = None
+    antibody: float = 0.0
+    apoptotic: bool = False
+    apoptotic_age: float = 0.0
 
 
 @dataclass

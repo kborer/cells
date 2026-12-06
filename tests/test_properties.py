@@ -22,7 +22,7 @@ else:
     class SlideMachine(RuleBasedStateMachine):
         @initialize(
             seed=st.integers(0, 2**32 - 1),
-            scene=st.sampled_from(["mixed", "blood", "microbial", "vessel"]),
+            scene=st.sampled_from(["mixed", "blood", "microbial", "vessel", "tissue"]),
         )
         def create(self, seed, scene):
             self.world = World(80, 24, seed, scene=scene)

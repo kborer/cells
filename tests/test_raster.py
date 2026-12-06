@@ -161,6 +161,11 @@ class RasterTests(unittest.TestCase):
             specimen = World(120, 40, 42)
             if kind == "net":
                 specimen.cells[0].kind = "neutrophil"
+                # A NET needs two nearby bacteria, independent of the initial
+                # community's random consumption of the simulation RNG.
+                cell = specimen.cells[0]
+                for bacterium in list(specimen.bacteria.values())[:2]:
+                    bacterium.x, bacterium.y = cell.x + cell.radius + 5, cell.y
             self.assertTrue(specimen.events.start(specimen, kind))
             for age in (3, 8):
                 specimen.events.active.age = age

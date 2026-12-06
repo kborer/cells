@@ -354,6 +354,7 @@ class Cell:
     fuse_next: bool = True
     kind: str = "macrophage"
     entry: Entry | None = None
+    depart_after: float = 0.0
 
     def __post_init__(self):
         if self.organelles is None:

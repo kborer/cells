@@ -143,6 +143,13 @@ class World:
             max(5, min(100, round(area / 500 * self.density))),
         )
 
+    def _microbe_growth_limit(self) -> int:
+        capacity = self._limits()[1]
+        reserve = (
+            4 if self.tissue is not None and self.tissue.room else min(2, max(1, capacity // 4))
+        )
+        return capacity * 2 - reserve
+
     def _populate(self) -> None:
         cell_limit, bacteria_count, red_count, debris_count = self._limits()
         cell_count = min(cell_limit, 2, max(1, math.ceil(cell_limit / 3)))
@@ -219,7 +226,7 @@ class World:
         admit: bool = False,
     ) -> bool:
         if parent is None and self.tissue is not None and self.tissue.room:
-            if len(self.bacteria) >= self._limits()[1] * 2 - 4:
+            if len(self.bacteria) >= self._microbe_growth_limit():
                 return False  # Four bounded slots belong to apoptotic bodies.
         ident = self.next_id
         self.next_id += 1
@@ -1550,7 +1557,7 @@ class World:
         self.complement.update(self, dt)
         if self.tissue is not None:
             self.tissue.update(self, dt)
-        _, bacteria_count, _, _ = self._limits()
+        growth_limit = self._microbe_growth_limit()
         self._update_nutrients(dt)
         neighbors = crowding.Neighbors(self)
         for bacterium in list(self.bacteria.values()):
@@ -1602,12 +1609,7 @@ class World:
             else:
                 bacterium.x %= self.width
                 bacterium.y %= self.height
-            reserve = (
-                4
-                if self.tissue is not None and self.tissue.room
-                else min(2, max(1, bacteria_count // 4))
-            )
-            self._reproduce_microbe(bacterium, dt, bacteria_count * 2 - reserve)
+            self._reproduce_microbe(bacterium, dt, growth_limit)
         for cell in list(self.cells):
             self._update_cell(cell, dt)
         for obj in [*self.red_cells, *self.debris]:

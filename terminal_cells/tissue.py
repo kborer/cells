@@ -213,6 +213,8 @@ class Tissue:
             if actor.age >= 12:
                 actor.phase, actor.age = "blebbing", 0
         elif actor.phase == "blebbing" and actor.age >= 10:
+            if len(world.bacteria) + 4 > world._limits()[1] * 2:
+                return  # A recent resize can temporarily occupy the reserved slots.
             # Use the existing membrane/cup/vesicle lifecycle for clearance.
             # Yeast's non-bacterial catalog traits prevent phage/complement hits;
             # the explicit apoptotic flag supplies anatomy and disables growth.

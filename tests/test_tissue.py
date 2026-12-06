@@ -151,6 +151,21 @@ class TissueTests(unittest.TestCase):
         self.assertEqual(len(world.bacteria), before)
         self.assertIn("Apoptotic body", describe(world, Target("microbe", body)))
 
+    def test_fragmentation_respects_capacity_after_a_resize(self):
+        world = make_scene("nk-contact", at=26)
+        target = next(a for a in world.tissue.actors if a.kind == "abnormal")
+        for i in range(world._limits()[1] * 2):
+            world.bacteria[i] = Bacterium(i, 5, 5, 0, 0, "rod", math.inf, math.inf)
+        world.next_id = len(world.bacteria)
+        target.age = 11
+        world.tissue._target(world, target, STEP)
+        self.assertEqual(target.phase, "blebbing")
+        for ident in list(world.bacteria)[:4]:
+            del world.bacteria[ident]
+        world.tissue._target(world, target, STEP)
+        self.assertEqual(target.phase, "absent")
+        self.assertEqual(len(world.bacteria), world._limits()[1] * 2)
+
     def test_tissue_picking_lysis_and_nonoverlapping_membranes(self):
         world = make_scene("mast-release")
         actor = world.tissue.actors[0]

@@ -97,8 +97,7 @@ class Progress:
                         f"Immune diversity did not recover: {kind} absent {absent:.1f}s"
                     )
         pending = {}
-        capacity = world._limits()[1]
-        limit = capacity * 2 - min(2, max(1, capacity // 4))
+        limit = world._microbe_growth_limit()
         for obj in world.bacteria.values():
             if (
                 obj.bud

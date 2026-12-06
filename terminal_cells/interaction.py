@@ -60,7 +60,9 @@ def describe(world, target):
             if obj.speed
             else "drifting"
         )
-        label = MICROBES[obj.kind].label
+        label = "Apoptotic body" if obj.apoptotic else MICROBES[obj.kind].label
+        if obj.antibody > 0:
+            phase += " / antibody-tagged"
         if obj.entry is not None:
             phase = entry_phase(obj.entry)
         if obj.complement is not None:
@@ -70,6 +72,14 @@ def describe(world, target):
                 else " / complement-coated"
             )
         return f"{label} #{obj.id} / {phase}"
+    if target.kind == "tissue":
+        labels = {
+            "bcell": "B / plasma cell",
+            "mast": "Mast cell",
+            "nk": "Natural killer cell",
+            "abnormal": "Abnormal human target",
+        }
+        return f"{labels[obj.kind]} / {obj.phase}"
     if target.kind == "endothelium":
         return "Endothelial vessel lining / Lyse starts a local injury"
     if target.kind == "fibroblast":

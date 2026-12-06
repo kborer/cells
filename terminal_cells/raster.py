@@ -64,6 +64,11 @@ EFFECTS = frozenset(
         Ink.FIBRIN,
         Ink.FIBROBLAST,
         Ink.MATRIX,
+        Ink.PLASMA,
+        Ink.MAST,
+        Ink.NK,
+        Ink.ANTIBODY,
+        Ink.ABNORMAL,
     )
 )
 ROLE_COLOR = {
@@ -84,6 +89,11 @@ ROLE_COLOR = {
     Ink.FIBRIN: 5,
     Ink.FIBROBLAST: 10,
     Ink.MATRIX: 11,
+    Ink.PLASMA: 7,
+    Ink.MAST: 3,
+    Ink.NK: 6,
+    Ink.ANTIBODY: 13,
+    Ink.ABNORMAL: 10,
 }
 
 

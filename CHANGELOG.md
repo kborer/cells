@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.3.0 — 2026-12-05
+
+- Add the optional `--scene tissue` with B/plasma-cell maturation and drifting,
+  antigen-matched antibody tags (#47); intact mast-cell degranulation and a
+  fading recruitment signal (#48); and localized NK-cell contact with an
+  abnormal human target, apoptosis, and macrophage cleanup (#49).
+- Share the new lifecycles, collision geometry, Inspect/Lyse tools, bounded
+  colors, and deterministic comparison fixtures across presentation styles.
+
 - Make macrophage division visible early and repeat at full population: finish
   digestion, reserve the daughter slot, and let another eligible immune cell
   leave through a side. Start default slides with a macrophage and admit one

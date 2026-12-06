@@ -255,3 +255,7 @@ interrupts it, and complement lysis releases nutrients and a brief cyan effect
 rather than viral progeny. Inspect and observation captions identify the state;
 `--no-complement` disables ambient activity. The microbial preset omits this human
 immune component. Bacterial offspring inherit susceptibility but start uncoated.
+
+The optional [tissue immune scene](TISSUE.md) illustrates B/plasma-cell antibody
+secretion, mast-cell degranulation, and NK-cell contact with an explicitly
+abnormal human target, followed by apoptosis and macrophage cleanup.

@@ -6,6 +6,7 @@ import math
 import random
 from .events import EventDirector
 from .vessel import Vessel
+from .tissue import Tissue
 from .geometry import obstacles
 from .catalog import MICROBES, PHAGE_HOST_KINDS
 from .lab import Laboratory
@@ -65,7 +66,7 @@ class World:
         microscope_events: bool = True,
         complement: bool = True,
     ):
-        if scene not in ("mixed", "blood", "microbial", "vessel"):
+        if scene not in ("mixed", "blood", "microbial", "vessel", "tissue"):
             raise ValueError("unknown scene")
         self.events = EventDirector(seed, rare_events, microscope_events)
         self.lab = Laboratory()
@@ -77,6 +78,7 @@ class World:
         self.width = float(max(1, columns))
         self.height = float(max(1, rows)) * ASPECT
         self.vessel = Vessel(seed, self.width, self.height) if scene == "vessel" else None
+        self.tissue = Tissue(seed, self.width, self.height) if scene == "tissue" else None
         self.time = 0.0
         self.next_id = 0
         self.engulfed = 0
@@ -104,7 +106,7 @@ class World:
         self.immune_last_seen = dict.fromkeys(("macrophage", "neutrophil"), 0.0)
         # Draw a new community profile per slide; children retain their type.
         self.microbe_weights = [self.rng.gammavariate(0.8, 1) + 0.08 for _ in MICROBE_KINDS]
-        if scene in ("blood", "vessel"):
+        if scene in ("blood", "vessel", "tissue"):
             self.microbe_weights = [
                 weight * MICROBES[kind].blood_weight
                 for kind, weight in zip(MICROBE_KINDS, self.microbe_weights)
@@ -125,6 +127,8 @@ class World:
             for kind, weight in zip(MICROBE_KINDS, self.microbe_weights)
         ) / sum(self.microbe_weights)
         microbial_capacity = round(area / 1100 * self.density * 45 / mean_footprint)
+        if self.tissue is not None:
+            microbial_capacity = round(microbial_capacity * 0.65)
         return (
             0
             if self.scene == "microbial"
@@ -133,9 +137,18 @@ class World:
                 min(8, round(area / 12500 * self.density)),
             ),
             max(4, min(90, microbial_capacity)),
-            0 if self.scene == "microbial" else max(1, min(12, round(area / 4500 * self.density))),
+            0
+            if self.scene in ("microbial", "tissue")
+            else max(1, min(12, round(area / 4500 * self.density))),
             max(5, min(100, round(area / 500 * self.density))),
         )
+
+    def _microbe_growth_limit(self) -> int:
+        capacity = self._limits()[1]
+        reserve = (
+            4 if self.tissue is not None and self.tissue.room else min(2, max(1, capacity // 4))
+        )
+        return capacity * 2 - reserve
 
     def _populate(self) -> None:
         cell_limit, bacteria_count, red_count, debris_count = self._limits()
@@ -212,6 +225,9 @@ class World:
         *,
         admit: bool = False,
     ) -> bool:
+        if parent is None and self.tissue is not None and self.tissue.room:
+            if len(self.bacteria) >= self._microbe_growth_limit():
+                return False  # Four bounded slots belong to apoptotic bodies.
         ident = self.next_id
         self.next_id += 1
         if parent:
@@ -579,7 +595,7 @@ class World:
                 self.large_arrival_at = self.time + 10
 
     def _hypha_limit(self) -> int:
-        if self.scene in ("blood", "vessel"):
+        if self.scene in ("blood", "vessel", "tissue"):
             return 0
         return max(1, min(3, round(self.width * self.height * self.density / 10000)))
 
@@ -645,6 +661,8 @@ class World:
         self.events.resize(sx, sy)
         if self.vessel is not None:
             self.vessel.resize(width, height)
+        if self.tissue is not None:
+            self.tissue.resize(width, height)
         for obj in [
             *self.cells,
             *self.bacteria.values(),
@@ -809,6 +827,10 @@ class World:
 
     def _resolve_obstacles(self) -> None:
         for cell in self.cells:
+            if self.tissue is not None and cell.entry is None:
+                for nx, ny, depth in self.tissue.obstacles(cell.x, cell.y, cell.radius * 1.3 + 1):
+                    cell.x += nx * (depth + 0.1)
+                    cell.y += ny * (depth + 0.1)
             if self.vessel is not None and (
                 self.vessel.transit is None or self.vessel.transit.cell_id != cell.id
             ):
@@ -837,6 +859,9 @@ class World:
             self._exclude(phage, PHAGE_PADDING)
         for capsid in self.spent_capsids:
             self._exclude(capsid, PHAGE_PADDING)
+        if self.tissue is not None:
+            for antibody in self.tissue.antibodies:
+                self._exclude(antibody, 0.6)
 
     def _phage_limit(self) -> int:
         return max(8, min(32, round(self.width * self.height / 1200 * self.density)))
@@ -1059,7 +1084,8 @@ class World:
         # microbes and red cells continue to drift at the full fluid velocity.
         vx, vy = self.current(cell.x, cell.y)
         fx, fy = self.lab.flow(cell.x, cell.y)
-        return vx * 0.15 + fx * 0.08, vy * 0.15 + fy * 0.08
+        tx, ty = self.tissue.attraction(cell) if self.tissue else (0, 0)
+        return vx * 0.15 + fx * 0.08 + tx, vy * 0.15 + fy * 0.08 + ty
 
     def _steer_from_edges(self, cell: Cell, dt: float) -> None:
         margin = cell.radius * 1.2 + 0.8
@@ -1247,7 +1273,9 @@ class World:
                 for b in self.bacteria.values()
                 if b.owner is None
                 and b.entry is None
-                and math.hypot(b.x - cell.x, b.y - cell.y) < 27 + 13 * recognition(b)
+                and (not b.apoptotic or cell.kind == "macrophage")
+                and math.hypot(b.x - cell.x, b.y - cell.y)
+                < (60 if b.apoptotic else 27 + 13 * recognition(b))
             ]
             if nearby:
                 target = min(
@@ -1367,7 +1395,8 @@ class World:
 
     def _reproduce_microbe(self, microbe: Bacterium, dt: float, limit: int) -> None:
         if (
-            self.time < microbe.divide_at
+            microbe.apoptotic
+            or self.time < microbe.divide_at
             or microbe.owner is not None
             or microbe.infection is not None
             or microbe.leaving
@@ -1457,6 +1486,8 @@ class World:
 
     def _microbe_behavior(self, microbe: Bacterium, dt: float) -> float:
         """Steer locally; return a speed multiplier. Capture remains authoritative."""
+        if microbe.apoptotic:
+            return 1
         if microbe.leaving:
             distances = (microbe.x, self.width - microbe.x, microbe.y, self.height - microbe.y)
             microbe.angle = (math.pi, 0, -math.pi / 2, math.pi / 2)[distances.index(min(distances))]
@@ -1524,7 +1555,9 @@ class World:
             self.vessel.update(self, dt)
         self.lab.update(self, dt)
         self.complement.update(self, dt)
-        _, bacteria_count, _, _ = self._limits()
+        if self.tissue is not None:
+            self.tissue.update(self, dt)
+        growth_limit = self._microbe_growth_limit()
         self._update_nutrients(dt)
         neighbors = crowding.Neighbors(self)
         for bacterium in list(self.bacteria.values()):
@@ -1576,8 +1609,7 @@ class World:
             else:
                 bacterium.x %= self.width
                 bacterium.y %= self.height
-            reserve = min(2, max(1, bacteria_count // 4))
-            self._reproduce_microbe(bacterium, dt, bacteria_count * 2 - reserve)
+            self._reproduce_microbe(bacterium, dt, growth_limit)
         for cell in list(self.cells):
             self._update_cell(cell, dt)
         for obj in [*self.red_cells, *self.debris]:

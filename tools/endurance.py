@@ -48,6 +48,13 @@ def check_world(world):
         assert vessel.transit is None or any(c.id == vessel.transit.cell_id for c in world.cells)
         for obj in vessel.platelets + vessel.fibroblasts:
             assert math.isfinite(obj.x) and math.isfinite(obj.y)
+    if world.tissue is not None:
+        tissue = world.tissue
+        assert len(tissue.actors) <= 4
+        assert len(tissue.antibodies) <= 12
+        assert sum(b.apoptotic for b in world.bacteria.values()) <= 4
+        for obj in [*tissue.actors, *tissue.antibodies]:
+            assert math.isfinite(obj.x) and math.isfinite(obj.y)
     for cell in world.cells:
         if cell.target is not None:
             assert cell.target in world.bacteria
@@ -90,8 +97,7 @@ class Progress:
                         f"Immune diversity did not recover: {kind} absent {absent:.1f}s"
                     )
         pending = {}
-        capacity = world._limits()[1]
-        limit = capacity * 2 - min(2, max(1, capacity // 4))
+        limit = world._microbe_growth_limit()
         for obj in world.bacteria.values():
             if (
                 obj.bud
@@ -114,7 +120,9 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--steps", type=int, default=108000)
     cli.add_argument("--seed", type=int, default=42)
-    cli.add_argument("--scene", choices=["mixed", "blood", "microbial", "vessel"], default="mixed")
+    cli.add_argument(
+        "--scene", choices=["mixed", "blood", "microbial", "vessel", "tissue"], default="mixed"
+    )
     cli.add_argument("--size", choices=["80x24", "120x40", "200x60"], default="120x40")
     cli.add_argument("--fixed-size", action="store_true", help="do not unblock routes by resizing")
     cli.add_argument("--magnification", choices=tuple(MAGNIFICATIONS), default="normal")

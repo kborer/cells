@@ -145,6 +145,9 @@ class TissueTests(unittest.TestCase):
         body = next(b for b in world.bacteria.values() if b.apoptotic)
         self.assertEqual(recognition(body), 1)
         self.assertFalse(world.complement.bind(world, body))
+        world._add_phage(body.x, body.y)
+        world._update_phages(STEP)
+        self.assertIsNone(body.infection)
         body.divide_at = 0
         before = len(world.bacteria)
         world._reproduce_microbe(body, STEP, 100)
@@ -153,6 +156,7 @@ class TissueTests(unittest.TestCase):
 
     def test_fragmentation_respects_capacity_after_a_resize(self):
         world = make_scene("nk-contact", at=26)
+        world.resize(100, 32)
         target = next(a for a in world.tissue.actors if a.kind == "abnormal")
         for i in range(world._limits()[1] * 2):
             world.bacteria[i] = Bacterium(i, 5, 5, 0, 0, "rod", math.inf, math.inf)

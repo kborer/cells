@@ -52,8 +52,11 @@ windows. Offspring retain their parent's type; arriving microbes use the
 slide's original species weights, with priority given to types missing for a
 while. `r` draws a new slide; `--seed` reproduces a mix.
 
-The slide begins with one or two immune cells, chosen from macrophages and
-neutrophils. After initial feeding and rest, a macrophage can enter a
+The default slide begins with one or two immune cells, including a macrophage
+so mitosis can be seen early. The vessel scene starts with a neutrophil and
+admits a macrophage through an edge after a short interval. Other immune-cell
+choices still follow the randomized community profile. After initial feeding
+and rest, a macrophage can enter a
 **50-second division sequence**:
 
 | Stage | Duration | Animation |
@@ -69,8 +72,15 @@ neutrophils. After initial feeding and rest, a macrophage can enter a
 ![Stages of the cell division animation](mitosis.svg)
 
 Daughters grow and can divide again. Timing is deliberately illustrative.
-Populations stop growing at a limit based on window size and density, so the
-slide stays readable. Very small windows have room for only one immune cell.
+Population limits depend on window size and density. When a macrophage is due
+to divide, it finishes digestion before taking more food. If the slide is full,
+another eligible immune cell travels out through the left or right edge; only
+after its entire body leaves can the mother reserve a daughter slot. Arrivals
+respect that reservation. New arrivals get at least 45 simulated seconds on
+the slide before being considered for departure. This lets division recur without crowding the slide
+or shortening its animation. Default-size slides usually begin the first
+mitosis within a minute. Very small windows still have room for only one immune
+cell and do not show division.
 Use `--speed 2` to watch the life cycle sooner. With observations enabled (`s`),
 the current mitotic stage appears above the controls.
 
@@ -155,8 +165,9 @@ Fungal spores can independently arrive after a quiet interval, including when
 no fungal network remains. Immune cells and red blood cells can also arrive
 occasionally when their population limits leave room. If an immune kind stays
 absent, a duplicate immune cell can leave through an edge to make room for it;
-division briefly yields the free slot to the replacement. This is controlled
-visual turnover, not a literal model of immune-cell lifetimes. Phages retain their
+after the first mitosis, division briefly yields a free slot to an overdue
+replacement. This is controlled visual turnover, not a literal model of
+immune-cell lifetimes. Phages retain their
 replacement mechanism after local extinction. Missing types need not all be
 present at once, and every arrival respects the slide's size limits.
 Press `s` to see arrivals and counts of feeding, fungal-following, and escaping

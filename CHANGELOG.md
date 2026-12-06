@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Make macrophage division visible early and repeat at full population: finish
+  digestion, reserve the daughter slot, and let another eligible immune cell
+  leave through a side. Start default slides with a macrophage and admit one
+  early in the vessel scene; keep neutrophils non-dividing and tiny slides bounded.
+- Let departing immune cells displace red blood cells, avoiding blocked exits
+  in narrow vessels, and bring overdue immune arrivals forward.
+
 - Keep endothelial borders, junctions, nuclei, and selection aligned on the
   terminal grid so curved vessel walls retain a consistent cell thickness.
 - Let free phages, released capsids, and rupture fragments follow ambient flow;

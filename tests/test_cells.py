@@ -206,7 +206,9 @@ class SimulationTests(unittest.TestCase):
             world.update()
             reserved = len(world.cells) + sum(c.state is State.DIVIDE for c in world.cells)
             self.assertLessEqual(reserved, world._limits()[0])
-        self.assertEqual(len(world.cells), world._limits()[0])
+        self.assertGreaterEqual(world.divisions, 1)
+        self.assertGreaterEqual(len(world.cells), 1)
+        self.assertLessEqual(len(world.cells), world._limits()[0])
         self.assertEqual(len({c.id for c in world.cells}), len(world.cells))
 
     def test_resize_cancels_division_when_daughters_would_not_fit(self):
@@ -693,6 +695,9 @@ class DiversityTests(unittest.TestCase):
             )
             communities.add(counts + (len(left.red_cells), len(left.phages), len(left.hyphae)))
             kinds.update(b.kind for b in left.bacteria.values())
+            self.assertEqual(left.cells[0].kind, "macrophage")
+            # The first cell ensures early mitosis; later choices still vary.
+            left._add_cell(1, 2)
             immune.update(c.kind for c in left.cells)
         self.assertGreater(len(communities), 15)
         self.assertEqual(kinds, set(MICROBE_KINDS))

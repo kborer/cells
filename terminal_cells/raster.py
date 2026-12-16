@@ -439,7 +439,26 @@ def render(world, options):
         field.ellipse(item.x, item.y, item.size * 0.5, item.size * 0.5, "platelet", role=Ink.DEBRIS)
     for branch in world.hyphae:
         for a, b in branch.edges:
-            field.line(*branch.nodes[a], *branch.nodes[b], 11, Ink.FUNGUS)
+            x, y = branch.nodes[a]
+            xx, yy = branch.nodes[b]
+            if b in branch.decay:
+                # Receding, broken fragments share the simulation's local
+                # compartment death, rather than recoloring the whole network.
+                fraction = max(0, 1 - branch.decay[b] / 16)
+                for t in (0.0, 0.5):
+                    field.line(
+                        x + (xx - x) * t,
+                        y + (yy - y) * t,
+                        x + (xx - x) * (t + fraction * 0.35),
+                        y + (yy - y) * (t + fraction * 0.35),
+                        13,
+                        Ink.FUNGUS,
+                    )
+            else:
+                color = (
+                    12 if branch.damage.get(b, 0) > 0.05 and int(world.time * 5) % 3 == 0 else 11
+                )
+                field.line(x, y, xx, yy, color, Ink.FUNGUS)
     for disc in world.red_cells:
         field.ellipse(
             disc.x, disc.y, *disc_axes(disc), "red", ident=round(disc.phase * 100), role=Ink.RED

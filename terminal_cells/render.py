@@ -675,14 +675,23 @@ def draw_hyphae(frame: Frame, world: World, unicode: bool) -> None:
             steps = max(1, math.ceil(math.hypot(xx - x, yy - y) * 2 * frame.grid.scale))
             for step in range(steps + 1):
                 px, py = x + (xx - x) * step / steps, y + (yy - y) * step / steps
+                dying = hypha.decay.get(b)
+                if dying is not None and step % (2 + int(dying / 4)) != 0:
+                    continue
                 if next(world.obstacles(px, py, 1.3), None) is None:
                     char = (
                         "+"
                         if step == 0
                         else membrane_char(math.atan2(yy - y, xx - x) + math.pi / 2, unicode)
                     )
+                    if dying is not None:
+                        char = ":" if dying < 8 else "."
+                    elif hypha.damage.get(b, 0) > 0.05 and int(world.time * 5) % 3 == 0:
+                        char = "*"
                     frame.point(px, py, char, Ink.FUNGUS)
         for index, _ in hypha.tips:
+            if index in hypha.decay:
+                continue
             x, y = hypha.nodes[index]
             if next(world.obstacles(x, y, 1.3), None) is None:
                 frame.point(x, y, "o", Ink.FUNGUS)

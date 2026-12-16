@@ -10,7 +10,7 @@ from .tissue import Tissue
 from .geometry import obstacles
 from .catalog import MICROBES, PHAGE_HOST_KINDS
 from .lab import Laboratory
-from . import crowding
+from . import crowding, fungi
 from .complement import Complement, recognition
 from .models import (
     ASPECT,
@@ -615,7 +615,8 @@ class World:
             if origin:
                 return
 
-    def _update_hyphae(self) -> None:
+    def _update_hyphae(self, dt: float = STEP) -> None:
+        fungi.update(self, dt)
         for hypha in list(self.hyphae):
             if self.time < hypha.grow_at:
                 continue
@@ -626,6 +627,11 @@ class World:
                 continue
             tips = []
             for node, heading in hypha.tips:
+                if node in hypha.decay:
+                    continue
+                if hypha.damage.get(node, 0) > 0.15:
+                    tips.append((node, heading))
+                    continue
                 heading += self.rng.uniform(-0.3, 0.3)
                 x, y = hypha.nodes[node]
                 xx, yy = x + math.cos(heading) * 3, y + math.sin(heading) * 3
@@ -640,6 +646,7 @@ class World:
                 if clear and len(hypha.nodes) < 48:
                     new = len(hypha.nodes)
                     hypha.nodes.append((xx, yy))
+                    fungi.sync(hypha)
                     hypha.edges.append((node, new))
                     tips.append((new, heading))
                     if len(tips) < 4 and self.rng.random() < 0.22:
@@ -678,6 +685,10 @@ class World:
         for hypha in self.hyphae:
             hypha.nodes = [(x * sx, y * sy) for x, y in hypha.nodes]
         self.hyphae = self.hyphae[: self._hypha_limit()]
+        for microbe in self.bacteria.values():
+            if microbe.rail is not None and microbe.rail >= len(self.hyphae):
+                microbe.rail = None
+                microbe.fungal_feeding = False
         for phage in self.phages.values():
             phage.vx *= sx
             phage.vy *= sy
@@ -1267,7 +1278,13 @@ class World:
             if target is None or target.owner != cell.id:
                 self._release(cell)
                 target = None
-        if cell.state is State.WANDER and cell.cooldown == 0 and not division_due:
+        fungal_target = fungi.immune_target(self, cell) if not division_due else None
+        if (
+            cell.state is State.WANDER
+            and cell.cooldown == 0
+            and not division_due
+            and fungal_target is None
+        ):
             nearby = [
                 b
                 for b in self.bacteria.values()
@@ -1322,10 +1339,15 @@ class World:
                 cell.state = State.DIGEST
                 cell.elapsed = 0
         else:
-            cell.heading += math.sin(self.time * 0.3 + cell.phase) * dt * 0.25
-            self._steer_from_edges(cell, dt)
-            vx += math.cos(cell.heading) * 0.65
-            vy += math.sin(cell.heading) * 0.65
+            if fungal_target is not None:
+                fx, fy = fungi.immune_motion(self, cell, fungal_target, dt)
+                vx += fx
+                vy += fy
+            else:
+                cell.heading += math.sin(self.time * 0.3 + cell.phase) * dt * 0.25
+                self._steer_from_edges(cell, dt)
+                vx += math.cos(cell.heading) * 0.65
+                vy += math.sin(cell.heading) * 0.65
             if cell.state is State.DIGEST and cell.elapsed >= VESICLE_TIME:
                 cell.state = State.WANDER
                 cell.elapsed = 0
@@ -1441,6 +1463,8 @@ class World:
             nearest = None
             for ident, hypha in enumerate(self.hyphae):
                 for a, b in hypha.edges:
+                    if b in hypha.decay:
+                        continue
                     x, y = hypha.nodes[a]
                     xx, yy = hypha.nodes[b]
                     dx, dy = xx - x, yy - y
@@ -1462,6 +1486,19 @@ class World:
         if microbe.rail is None:
             return None
         hypha = self.hyphae[microbe.rail]
+        if (microbe.rail_from, microbe.rail_to) not in hypha.edges and (
+            microbe.rail_to,
+            microbe.rail_from,
+        ) not in hypha.edges:
+            microbe.rail = None
+            microbe.rail_ready = self.time + 1
+            return None
+        edge = (microbe.rail_from, microbe.rail_to)
+        edge = edge if edge in hypha.edges else edge[::-1]
+        if edge[1] in hypha.decay:
+            microbe.rail = None
+            microbe.rail_ready = self.time + 1
+            return None
         x, y = hypha.nodes[microbe.rail_from]
         xx, yy = hypha.nodes[microbe.rail_to]
         heading = math.atan2(yy - y, xx - x)
@@ -1486,6 +1523,7 @@ class World:
 
     def _microbe_behavior(self, microbe: Bacterium, dt: float) -> float:
         """Steer locally; return a speed multiplier. Capture remains authoritative."""
+        microbe.fungal_feeding = False
         if microbe.apoptotic:
             return 1
         if microbe.leaving:
@@ -1516,7 +1554,11 @@ class World:
                 microbe.rail = None
                 microbe.rail_ready = self.time + 5
         if desired is None:
-            desired = self._rail_heading(microbe)
+            if microbe.owner is None and fungi.bacterial_contact(self, microbe, dt):
+                microbe.fungal_feeding = True
+                desired, multiplier = microbe.angle, 0
+            else:
+                desired = self._rail_heading(microbe)
             if desired is not None:
                 turn_rate = 5
         best = None
@@ -1589,6 +1631,8 @@ class World:
                 1 if bacterium.infection is None else 1 - 0.88 * smooth(bacterium.infection.age / 7)
             )
             speed = 2.5 if bacterium.leaving else bacterium.speed * boost * motility
+            if bacterium.fungal_feeding:
+                vx = vy = 0
             vx += math.cos(bacterium.angle) * speed
             vy += math.sin(bacterium.angle) * speed
             if bacterium.kind == "spirochete":
@@ -1624,7 +1668,7 @@ class World:
             obj.y = (obj.y + (vy + math.sin(self.time * 0.3 + obj.phase) * 0.16) * dt) % self.height
         self._resolve_obstacles()
         self._update_phages(dt)
-        self._update_hyphae()
+        self._update_hyphae(dt)
         self._update_arrivals()
         if events:
             self.advance_events(dt)

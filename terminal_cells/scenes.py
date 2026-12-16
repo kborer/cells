@@ -18,6 +18,7 @@ from .models import (
     Bacterium,
     Infection,
     State,
+    Hypha,
 )
 from .world import World
 from .vessel import Fiber
@@ -64,6 +65,11 @@ SCENES = MappingProxyType(
             "NK contact, detachment, apoptosis, and engulfment", (0, 6, 14, 26, 36, 56)
         ),
         "crowding": SceneSpec("A dense seeded community", (0, 12)),
+        "fungal-attack": SceneSpec("Local extracellular neutrophil attack", (0, 5, 12, 24)),
+        "fungal-bacteria": SceneSpec("Rod attachment and local hyphal damage", (0, 15, 38, 55)),
+        "fungal-turnover": SceneSpec(
+            "Old starved compartments break down and release food", (0, 12, 22, 30)
+        ),
     }
 )
 
@@ -181,6 +187,38 @@ def make_scene(name: str, *, seed: int = 42, at: float = 0) -> World:
                 ]
                 for obj in world.vessel.fibroblasts:
                     obj.x = 45
+        elif name.startswith("fungal-"):
+            from .fungi import sync
+
+            world.current = still_current
+            nodes = [(40 + i * 3, 40) for i in range(11)]
+            hypha = Hypha(nodes, [(i, i + 1) for i in range(10)], [(10, 0)], math.inf)
+            world.hyphae = [hypha]
+            if name == "fungal-attack":
+                world.cells = [Cell(0, 24, 40, 10, 0, 0, kind="neutrophil", divide_at=math.inf)]
+                world.next_cell_id = 1
+            elif name == "fungal-bacteria":
+                world.bacteria = {
+                    4: Bacterium(
+                        4,
+                        53,
+                        41.6,
+                        0,
+                        1,
+                        "rod",
+                        math.inf,
+                        math.inf,
+                        rail=0,
+                        rail_from=4,
+                        rail_to=5,
+                        rail_until=999,
+                    )
+                }
+                world.next_id = 5
+            else:
+                sync(hypha)
+                hypha.ages = [170 + i % 3 for i in range(11)]
+                hypha.hunger = [100] * 11
         elif name == "complement":
             world.current = still_current
             world.complement.enabled = True

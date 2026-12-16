@@ -10,6 +10,7 @@ from .catalog import MICROBES
 from .models import ASPECT, State, clamp, division_stage, viral_stage
 from .frame import Ink
 from .viewport import Camera, Grid
+from .fungi import immune_target
 
 TOOLS = ("Inspect", "Lyse", "Feed", "Stir")
 
@@ -43,6 +44,8 @@ def describe(world, target):
             phase = world.vessel.transit.phase
         if obj.entry is not None:
             phase = entry_phase(obj.entry)
+        elif immune_target(world, obj) is not None:
+            phase = "approaching / damaging fungal filament"
         if world.events.freezes(obj):
             phase = "releasing DNA trap"
         return f"{obj.kind.capitalize()} #{obj.id} / {phase} / vesicles {len(obj.vesicles)} / mitochondrial networks {sum(n.kind == 'mitochondrion' for n in obj.organelles)}"
@@ -54,6 +57,8 @@ def describe(world, target):
             if obj.owner is not None
             else "trapped"
             if world.events.trapped(obj)
+            else "attached to fungus / damaging hypha"
+            if obj.fungal_feeding
             else "feeding"
             if obj.fed_until > world.time
             else "swimming"
@@ -97,7 +102,10 @@ def describe(world, target):
             else "drifting / waiting for a host"
         )
     if target.kind == "hypha":
-        return f"Fungal branch / {len(obj.nodes)} compartments / growing tips {len(obj.tips)}"
+        return (
+            f"Fungal branch / {len(obj.edges)} compartments / growing tips {len(obj.tips)}"
+            f" / damaged {sum(v > 0.05 for v in obj.damage.values())} / decaying {len(obj.decay)}"
+        )
     if target.kind == "food":
         return f"Nutrient cloud / food remaining {obj.amount:.1f}"
     return f"Rotifer visitor / {obj.phase} / meals {obj.eaten}"

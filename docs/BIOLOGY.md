@@ -145,6 +145,59 @@ illustrative local behaviors; a sealed capture always takes precedence.
 
 ![Nutrient gathering, fungal highways, and escape behavior](ecology.svg)
 
+### Fungal encounters and turnover
+
+Healthy hyphae still provide routes for compatible swimmers. Neutrophils can
+instead approach a nearby filament, hold contact, and damage one compartment
+extracellularly. A local `*` pulse marks damage; the entire network is not
+engulfed. Damage pauses an affected growing tip and increases the range of
+local neutrophil recognition. Macrophages continue to ingest yeast, rather
+than swallowing long fungal networks.
+
+One quarter of rod bacteria act as illustrative antagonistic strains. On
+encountering a fungal highway they can attach, feed, and slowly damage its
+surface. Other rods, bacillary chains, and vibrios keep using healthy highways.
+This is inspired by *Pseudomonas–Candida* interactions; a rod shape does not
+identify a real bacterial species, and fungal highways are also documented in
+quite different environmental communities. Infection, immune capture, escape,
+and stirring can interrupt attachment.
+
+Old **and unfed** compartments undergo gradual autolysis: their line becomes
+broken `:` and then `.` before disappearing and releasing a small nutrient
+cloud. Nearby microbes can gather at that food using their existing feeding
+behavior. Tip uptake from a nutrient cloud sustains connected compartments;
+a severed or decaying section cannot transport that support across a gap.
+Age alone does not kill a well-fed filament. Healthy surviving tips keep
+extending, and removal reclaims the 48-node budget. Fully lost networks free a
+slot for later spore arrivals. Damaged compartments can also enter breakdown
+before old age; uncompleted damage slowly recovers.
+
+The 1–3 network cap and four-tip limit remain. Old age begins at 180 simulation
+seconds, starvation requires 65 seconds without connected tip feeding, and
+breakdown takes 16 seconds. These deliberately accelerated durations and
+thresholds are visual controls, not measured fungal lifetimes. Autophagy can
+recycle fungal contents without destroying a cell wall: the disappearing
+segments specifically represent eventual autolysis, not every recycling event.
+The generic mixed slide combines separate biological examples; it does not
+claim that every fungus attracts neutrophils or every bacterium damages fungi.
+No hyphae are added to the blood, vessel, or tissue scenes.
+
+Reproducible staged examples use the real simulator:
+
+```sh
+python tools/gallery.py --scene fungal-attack --style classic --output attack.svg
+python tools/gallery.py --scene fungal-bacteria --style raster --output bacteria.svg
+python tools/gallery.py --scene fungal-turnover --style stained --output turnover.svg
+```
+
+Research behind these choices:
+
+- [Hopke et al. (2016), neutrophil attack and fungal wall remodeling](https://pmc.ncbi.nlm.nih.gov/articles/PMC4880299/): local damage and altered immune recognition.
+- [Brand et al. (2008), bacterial contact and soluble factors in hyphal killing](https://pmc.ncbi.nlm.nih.gov/articles/PMC2613227/): species-specific bacterial antagonism, rather than universal fungal grazing.
+- [Nitsche et al. (2012), carbon starvation in Aspergillus niger](https://pmc.ncbi.nlm.nih.gov/articles/PMC3527191/): nutrient recycling and autolysis under prolonged starvation.
+- [Methods for evaluating bacterial dispersal on hyphal networks](https://pmc.ncbi.nlm.nih.gov/articles/PMC13198026/): highways depend on the organisms and nutrient setting.
+
+
 To keep long runs varied, microbes can arrive from the screen edges at random
 intervals. Mobile arrivals start fully offscreen, including their flagella,
 and gradually swim or drift across the boundary. Incoming immune cells and red

@@ -32,10 +32,17 @@ jobs:
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
-          apt-get update
-          apt-get install -y --no-install-recommends ca-certificates curl git \
-            build-essential debhelper dh-python pybuild-plugin-pyproject \
-            python3-all python3-setuptools python3-wheel python3-hypothesis lintian
+          # Refresh indexes as well as downloads when archive mirrors are syncing.
+          for attempt in 1 2 3; do
+            if apt-get update && \
+              apt-get install -y --no-install-recommends ca-certificates curl git \
+                build-essential debhelper dh-python pybuild-plugin-pyproject \
+                python3-all python3-setuptools python3-wheel python3-hypothesis lintian; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep 20
+          done
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

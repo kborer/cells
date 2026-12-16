@@ -1371,6 +1371,7 @@ class TerminalTests(unittest.TestCase):
         events=(),
         activity=None,
         startup_delay=0,
+        measure_from="process",
     ):
         import fcntl
         import pty
@@ -1405,6 +1406,7 @@ class TerminalTests(unittest.TestCase):
         output = bytearray()
         start = time.monotonic()
         sent = False
+        sent_at = None
         event_index = 0
         ready_at = None
         try:
@@ -1435,6 +1437,7 @@ class TerminalTests(unittest.TestCase):
                     if resize:
                         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 16, 40, 0, 0))
                         process.send_signal(signal.SIGWINCH)
+                    sent_at = time.monotonic()
                     if keys:
                         os.write(master, keys)
                     if terminate:
@@ -1447,7 +1450,11 @@ class TerminalTests(unittest.TestCase):
             self.assertNotIn(b"Traceback", output)
             self.assertEqual(terminal_modes(slave), before, "terminal modes must be restored")
             self.assertIn(b"\x1b[?1049l", output, "must leave the alternate screen")
-            return time.monotonic() - start, bytes(output)
+            # Response and session-duration checks exclude interpreter startup;
+            # the process clock above still bounds startup and overall cleanup.
+            measured_start = {"process": start, "ready": ready_at, "input": sent_at}[measure_from]
+            self.assertIsNotNone(measured_start, f"the {measure_from} clock must have started")
+            return time.monotonic() - measured_start, bytes(output)
         finally:
             if process.poll() is None:
                 process.kill()
@@ -1456,18 +1463,18 @@ class TerminalTests(unittest.TestCase):
             os.close(slave)
 
     def test_quit_is_responsive_even_at_one_fps(self):
-        elapsed, _ = self.session(b"q", ("--fps", "1"))
+        elapsed, _ = self.session(b"q", ("--fps", "1"), measure_from="input")
         self.assertLess(elapsed, 1.2)
 
     def test_screensaver_exits_on_any_key(self):
-        elapsed, _ = self.session(b"x", ("--screensaver",))
+        elapsed, _ = self.session(b"x", ("--screensaver",), measure_from="input")
         self.assertLess(elapsed, 1.2)
 
     def test_controls_and_resize(self):
         self.session(b" ?s++--r? ", ("--ascii", "--theme", "amber"), resize=True)
 
     def test_duration_is_respected_at_one_fps(self):
-        elapsed, _ = self.session(extra=("--fps", "1", "--duration", ".25"))
+        elapsed, _ = self.session(extra=("--fps", "1", "--duration", ".25"), measure_from="ready")
         self.assertLess(elapsed, 0.9)
 
     def test_new_display_controls_and_help_scroll(self):
@@ -1496,8 +1503,22 @@ class TerminalTests(unittest.TestCase):
         self.session(extra=("--style", "raster", "--ascii", "--color", "never", "--duration", ".3"))
 
     def test_fast_simulation_still_quits_responsively(self):
-        elapsed, _ = self.session(b"q", ("--speed", "8", "--fps", "1", "--density", "3"))
+        elapsed, _ = self.session(
+            b"q", ("--speed", "8", "--fps", "1", "--density", "3"), measure_from="input"
+        )
         self.assertLess(elapsed, 1.2)
+
+    def test_quit_timing_excludes_cold_interpreter_startup(self):
+        elapsed, _ = self.session(b"q", startup_delay=1.3, measure_from="input")
+        self.assertLess(elapsed, 1.2)
+
+    def test_duration_timing_excludes_cold_interpreter_startup(self):
+        elapsed, _ = self.session(
+            extra=("--fps", "1", "--duration", ".25"),
+            startup_delay=1.3,
+            measure_from="ready",
+        )
+        self.assertLess(elapsed, 0.9)
 
     def test_magnified_tools_pan_resize_and_cleanup(self):
         _, output = self.session(
@@ -1542,6 +1563,7 @@ class TerminalTests(unittest.TestCase):
             ("--interactive", "--ascii", "--duration", "1.1"),
             events=((0.45, b"\x1b[<0;2;2m"),),
             activity=activity,
+            measure_from="ready",
         )
         if b"1006" not in output:
             self.skipTest("terminal does not advertise SGR mouse reports")

@@ -15,6 +15,8 @@
   sufficient time. Align CI and contributor Ruff versions.
 - Refresh package indexes and retry Ubuntu build-tool installation up to three
   times during transient archive-mirror synchronization failures.
+- Measure terminal responsiveness from input delivery and session deadlines
+  from terminal readiness, with delayed-startup regressions and unchanged limits.
 
 ## 0.4.0 — 2026-12-16 (tagged candidate; not published)
 

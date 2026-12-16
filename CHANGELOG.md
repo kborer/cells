@@ -13,6 +13,8 @@
 - Use supported standard Intel macOS CI runners to avoid ARM64 allocation
   failures, keep all platform checks, and allow slower interpreter checks
   sufficient time. Align CI and contributor Ruff versions.
+- Refresh package indexes and retry Ubuntu build-tool installation up to three
+  times during transient archive-mirror synchronization failures.
 
 ## 0.4.0 — 2026-12-16 (tagged candidate; not published)
 

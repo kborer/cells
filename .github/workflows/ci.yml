@@ -17,8 +17,9 @@ permissions:
 jobs:
   tests:
     name: ${{ matrix.os }} / Python ${{ matrix.python }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    # Keep stable check names while avoiding the constrained ARM64 runner pool.
+    runs-on: ${{ matrix.os == 'macos-latest' && 'macos-26-intel' || matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -32,7 +33,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - name: Install test tools
-        run: python -m pip install "hypothesis>=6.168.5" "ruff==0.17.6" "coverage[toml]>=7.16.2"
+        run: python -m pip install "hypothesis>=6.168.5" "ruff==0.17.7" "coverage[toml]>=7.16.2"
       - name: Lint and formatting
         run: |
           ruff check .

@@ -2,7 +2,19 @@
 
 ## Unreleased
 
-## 0.4.0 — 2026-12-16
+## 0.4.1 — 2026-12-16
+
+- Add local neutrophil attacks on fungal filaments, selective rod attachment
+  and hyphal damage, and nutrient-dependent turnover of old compartments.
+  Animate local damage and breakdown across styles, release nutrients, reclaim
+  growth capacity, and safely detach riders and selections after graph changes.
+  Document the biological sources and accelerated, species-specific abstractions.
+- Update the pinned Ruff and CodeQL development and security tooling.
+- Use supported standard Intel macOS CI runners to avoid ARM64 allocation
+  failures, keep all platform checks, and allow slower interpreter checks
+  sufficient time. Align CI and contributor Ruff versions.
+
+## 0.4.0 — 2026-12-16 (tagged candidate; not published)
 
 - Add local neutrophil attacks on fungal filaments, selective rod attachment
   and hyphal damage, and nutrient-dependent turnover of old compartments.

@@ -30,6 +30,19 @@ def check_world(world):
     assert len(world.hyphae) <= world._hypha_limit()
     for hypha in world.hyphae:
         assert len(hypha.nodes) <= 48
+        assert len(hypha.ages) <= len(hypha.nodes)
+        assert len(hypha.hunger) <= len(hypha.nodes)
+        assert len(hypha.tips) <= 4
+        assert all(0 <= n < len(hypha.nodes) for edge in hypha.edges for n in edge)
+        assert all(0 <= n < len(hypha.nodes) for n, _ in hypha.tips)
+        assert all(0 <= n < len(hypha.nodes) for n in hypha.damage.keys() | hypha.decay.keys())
+        assert all(math.isfinite(x + y) for x, y in hypha.nodes)
+    for microbe in world.bacteria.values():
+        if microbe.rail is not None:
+            assert 0 <= microbe.rail < len(world.hyphae)
+            edges = world.hyphae[microbe.rail].edges
+            edge = (microbe.rail_from, microbe.rail_to)
+            assert edge in edges or edge[::-1] in edges
     for entity in [
         *world.cells,
         *world.bacteria.values(),

@@ -193,6 +193,7 @@ class Bacterium:
     antibody: float = 0.0
     apoptotic: bool = False
     apoptotic_age: float = 0.0
+    fungal_feeding: bool = False
 
 
 @dataclass
@@ -214,6 +215,10 @@ class Hypha:
     edges: list[tuple[int, int]]
     tips: list[tuple[int, float]]
     grow_at: float
+    ages: list[float] = field(default_factory=list)
+    hunger: list[float] = field(default_factory=list)
+    damage: dict[int, float] = field(default_factory=dict)
+    decay: dict[int, float] = field(default_factory=dict)
 
 
 @dataclass

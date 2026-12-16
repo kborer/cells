@@ -23,6 +23,7 @@ from .capabilities import RenderCapabilities
 from .styles import DEFAULT_STYLE, STYLES, RenderOptions, get_style, effective_style
 from .viewport import Camera, MAGNIFICATIONS
 from . import __version__
+from .fungi import immune_target
 
 
 def load_curses():
@@ -375,6 +376,12 @@ def _session(screen, args: argparse.Namespace, mouse: bool) -> None:
             phases += [
                 viral_stage(b.infection.age)[0] for b in world.bacteria.values() if b.infection
             ]
+            if any(immune_target(world, c) is not None for c in world.cells):
+                phases.append("Neutrophil: approaching / damaging fungal filament")
+            if any(b.fungal_feeding for b in world.bacteria.values()):
+                phases.append("Rod bacterium: attached to fungal surface")
+            if any(h.decay for h in world.hyphae):
+                phases.append("Fungal compartment breakdown / nutrient recycling")
             if phases:
                 notice, notice_until = " / ".join(dict.fromkeys(phases)), tick + 1
         if args.observe and world.events.caption:

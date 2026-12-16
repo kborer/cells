@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.4.0 — 2026-12-16
+
+- Add local neutrophil attacks on fungal filaments, selective rod attachment
+  and hyphal damage, and nutrient-dependent turnover of old compartments.
+  Animate local damage and breakdown across styles, release nutrients, reclaim
+  growth capacity, and safely detach riders and selections after graph changes.
+  Document the biological sources and accelerated, species-specific abstractions.
+- Update the pinned Ruff and CodeQL development and security tooling.
+
 ## 0.3.0 — 2026-12-05
 
 - Add the optional `--scene tissue` with B/plasma-cell maturation and drifting,

@@ -187,6 +187,13 @@ not yet preserve two independent colors or replace strokes with filled anatomy.
 The preview uses a scoped sampling grid instead of changing module globals;
 ordinary rendering resumes with its previous projection. Existing ASCII/Unicode comparison previews remain available.
 
+[Two-ink rod comparison](two-ink-rod.svg) shows the same staged rod twice at
+27 by 12 cells and 0.5 seconds (no random seed). The second panel uses the upper
+sample as the foreground of an upper half block and the lower sample as its
+background, keeping both the body and nucleoid colors in their shared cell.
+Regenerate with `python -m tools.two_ink_study`. This offline 256-color study
+does not change the runtime renderer or its ASCII fallback.
+
 ## Magnification and camera coordinates
 
 `viewport.py` owns a finite, immutable `Grid` and a lightweight `Camera`. The
